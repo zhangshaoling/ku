@@ -27,6 +27,14 @@ dependencies from source. Missing providers return `DAO_IMPORT_NOT_FOUND` at the
 `lexer.ku` still uses a legacy multiline-list syntax point and is compiled explicitly with
 `dao-ku --recovery`; its emitted identity and module ABI are the same v2/ABI10 contract.
 
+## Source-composition libraries
+
+`bagua.ku` is a source-composition library imported with `引 "bagua" 别 易`.
+Its public surface is `全部/0`, `查卦/1`, `编码/1`, `由爻/3`, `取爻/2`, and
+`变爻/2`; data, bit order, validation and provenance are in [KU_BAGUA.md](../docs/KU_BAGUA.md).
+It uses scalar Records and emits v3/ABI11. It has no frozen runtime module identity
+in the matrix above and does not expose Records across the stable module-call boundary.
+
 ## Export signatures
 
 The stable signature is `name/arity`:

@@ -26,7 +26,7 @@ git push origin v1.1.0
 需要先提供 Windows 附件时，使用独立的 `Windows Release` 工作流，不先手工推送标签：
 
 ```sh
-gh workflow run windows-release.yml --ref main -f version=1.2.0
+gh workflow run windows-release.yml --ref main -f version=1.3.0
 ```
 
 先按上述版本准备步骤通过 PR 合入主干。该工作流固定检出触发时的主干提交，核对共享
