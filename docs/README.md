@@ -6,7 +6,7 @@ Ku 是语言系统和产品名称。现有 `dao_*`、Dao Binary Module、`dao/` 
 
 - [快速开始](../README.md#快速开始)：平台构建、编译检查、格式化和原生代码记忆运行。
 - [内核使用说明](../kernel/README.md)：C ABI、默认自举前端、工具和 SDK。
-- [原生测试命令](KU_TESTING.md)：v1.2.0 开发中的函数发现、失败报告和 CI 退出码。
+- [原生测试命令](KU_TESTING.md)：函数发现、失败报告和 CI 退出码。
 - [编译诊断](KU_DIAGNOSTICS.md)：文件、中文行列、源码片段和导入来源定位。
 - [配置校验器示例](KU_CONFIG_EXAMPLE.md)：用 Ku 解析实际配置文件，原生运行并测试。
 - [`KU_NAMING_AND_AUTHORITY.md`](KU_NAMING_AND_AUTHORITY.md)：Ku 产品命名、实现分层和文档权威顺序。
@@ -20,6 +20,7 @@ Ku 是语言系统和产品名称。现有 `dao_*`、Dao Binary Module、`dao/` 
 
 - [模块与存储契约](../kernel/MODULE_ABI.md)：identity/version、链接、manifest、来源不可变、写锁与恢复。
 - [标准库 ABI](../kernel/STDLIB_ABI.md)：模块身份、精确依赖、公开函数和跨模块值边界。
+- [八卦标准库](KU_BAGUA.md)：核对后的传统意象资料、三爻编码、查询和变爻，以及来源与取舍。
 - [FFI](../kernel/FFI.md) 与 [所有权](../kernel/OWNERSHIP.md)：宿主能力、值的生命周期和容器使用。
 - [工具链](TOOLCHAIN.md)：Windows 托管工具链的安装、版本和检查方式。
 - [Agent/MCP 接入](AGENT_MCP_ONBOARDING.md)：新内核工具接入与当前 Python 桥接入口。
@@ -32,6 +33,7 @@ Ku 是语言系统和产品名称。现有 `dao_*`、Dao Binary Module、`dao/` 
 - [Record Python / Rust 绑定](KU_RECORD_BINDINGS.md)：显式能力开关、只读描述/字段查询与生命周期规则。
 - [R1 验收记录](KU_RECORD_R1_ACCEPTANCE.md)：同模块标量 Record 的证据清单、配置示例迁移和剩余边界。
 - [v1.1.0 版本说明](releases/v1.1.0.md) 汇总代码记忆、工具命令、安装包和修复。
+- [v1.3.0 Windows x64 Alpha](releases/v1.3.0.md) 说明八卦标准库、安装验证与发布边界。
 - [发布流程](RELEASING.md) 说明递增版本、标签和三平台安装包发布。
 - [Releases](https://github.com/zhangshaoling/ku/releases) 提供已发布版本，开发分支的最新状态见 [Actions](https://github.com/zhangshaoling/ku/actions)。
 

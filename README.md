@@ -10,7 +10,7 @@
 [![Release](https://img.shields.io/github/v/release/zhangshaoling/ku)](https://github.com/zhangshaoling/ku/releases/latest)
 [![License](https://img.shields.io/github/license/zhangshaoling/ku)](LICENSE)
 
-[下载](https://github.com/zhangshaoling/ku/releases/latest) · [快速开始](#快速开始) · [文档](docs/README.md) · [版本变化](docs/releases/v1.2.0.md) · [路线图](docs/KU_LONG_TERM_ROADMAP.md)
+[下载](https://github.com/zhangshaoling/ku/releases/latest) · [快速开始](#快速开始) · [文档](docs/README.md) · [版本变化](docs/releases/v1.3.0.md) · [路线图](docs/KU_LONG_TERM_ROADMAP.md)
 
 </div>
 
@@ -24,16 +24,19 @@ Ku 使用中文描述程序，通过自举编译器生成可验证的二进制�
 }
 ```
 
-## v1.2.0
+## v1.3.0 Windows x64 Alpha
 
-Alpha · 2026-11-23。本版本先发布 Windows x64 SDK，加入原生测试、源码诊断、
-同模块标量 Record 全链路和配置校验工具。Linux/macOS 附件待对应验证后提供。[查看版本说明](docs/releases/v1.2.0.md)
+Alpha · 2026-12-05。新增有资料出处的八卦标准库，提供查询、三爻编码、取爻和变爻，
+并附带可运行的测试与示例。本次以 Windows x64 SDK 为发行目标，正式附件以
+[最新 Release](https://github.com/zhangshaoling/ku/releases/latest) 为准。
+[查看版本说明](docs/releases/v1.3.0.md) · [八卦用法与来源](docs/KU_BAGUA.md)
 
 | 部分 | 当前能力 |
 |---|---|
 | 语言与编译 | 中文核心语法、默认自举前端、恢复编译器、双前端一致性门禁 |
 | 执行与模块 | 严格字节码验证、Register VM、v1/v2 兼容与显式 v3/ABI11 Record、精确版本链接、C ABI |
 | 开发工具 | `dao-ku --test/--check/--fmt`、`ku-config`、汇编/反汇编、数值 AOT |
+| 八卦标准库 | 有出处的八卦意象、方位和五行资料，确定性的三爻编码与变爻 |
 | 代码记忆 | 原生 ModuleStore、源码来源校验、父版本记录、单写入者锁、失败后重试恢复 |
 | 智能体接入 | Python 绑定、MCP、可执行记忆示例和基础任务/工具循环 |
 

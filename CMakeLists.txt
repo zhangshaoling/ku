@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(dao_kernel VERSION 1.2.0 LANGUAGES C CXX)
+project(dao_kernel VERSION 1.3.0 LANGUAGES C CXX)
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
@@ -563,6 +563,12 @@ set_tests_properties(${DAO_RUNTIME_TESTS} PROPERTIES
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${DAO_COMPILER_DIR}")
 
 if(Python3_Interpreter_FOUND)
+    add_test(NAME ku_std_bagua COMMAND ${Python3_EXECUTABLE}
+        "${CMAKE_SOURCE_DIR}/kernel/tests/test_bagua.py" "$<TARGET_FILE:dao-ku>"
+        "${CMAKE_SOURCE_DIR}/kernel/stdlib/bagua.ku"
+        "${CMAKE_SOURCE_DIR}/kernel/tests/fixtures/bagua_tests.ku")
+    set_tests_properties(ku_std_bagua PROPERTIES
+        ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${DAO_COMPILER_DIR}")
     add_test(NAME ku_keys_frontends COMMAND ${Python3_EXECUTABLE}
         "${CMAKE_SOURCE_DIR}/kernel/tests/test_keys_frontends.py" "$<TARGET_FILE:dao-ku>")
     set_tests_properties(ku_keys_frontends PROPERTIES
@@ -663,10 +669,11 @@ install(FILES "${DAO_CONFIG_MODULE}" demos/config_validator.ku demos/config_vali
 install(FILES kernel/stdlib/core.ku kernel/stdlib/math.ku kernel/stdlib/list.ku
     kernel/stdlib/type.ku kernel/stdlib/fs.ku kernel/stdlib/io.ku
     kernel/stdlib/debug.ku kernel/stdlib/string.ku kernel/stdlib/http.ku
-    kernel/stdlib/lexer.ku DESTINATION share/dao/stdlib)
+    kernel/stdlib/lexer.ku kernel/stdlib/bagua.ku DESTINATION share/dao/stdlib)
+install(FILES kernel/tests/fixtures/bagua_tests.ku DESTINATION share/dao/stdlib)
 install(FILES docs/KU_SELFHOST.md docs/KU_DIAGNOSTICS.md docs/KU_CONFIG_EXAMPLE.md
     docs/KU_TESTING.md docs/KU_RECORD_BINDINGS.md docs/KU_RECORD_R1_ACCEPTANCE.md
-    docs/ABI_FREEZE_AUDIT.md DESTINATION ${CMAKE_INSTALL_DOCDIR})
+    docs/ABI_FREEZE_AUDIT.md docs/KU_BAGUA.md DESTINATION ${CMAKE_INSTALL_DOCDIR})
 install(DIRECTORY bindings/python/dao_kernel DESTINATION bindings/python
     PATTERN "__pycache__" EXCLUDE PATTERN "*.pyc" EXCLUDE)
 install(DIRECTORY bindings/rust/dao-kernel-sys DESTINATION bindings/rust

@@ -86,6 +86,24 @@ def verify(prefix, work):
 
     validator = prefix / "bin" / ("ku-config" + suffix)
     examples = prefix / "share" / "dao" / "examples"
+    bagua_outputs = []
+    for options in [[], ["--recovery"]]:
+        bagua_tests = prefix / "share" / "dao" / "stdlib" / "bagua_tests.ku"
+        output = run([compiler, "--test", *options, bagua_tests])
+        assert "7 passed, 0 failed, 7 total" in output, output
+        target = work / f"bagua-{len(bagua_outputs)}.dao"
+        run([compiler, *options, bagua_tests, target])
+        bagua_outputs.append(target.read_bytes())
+    assert bagua_outputs[0] == bagua_outputs[1]
+    bagua_docs = prefix / "share" / "doc" / "dao_kernel" / "KU_BAGUA.md"
+    example_source = bagua_docs.read_text(encoding="utf-8").split("```ku\n", 1)[1].split("```", 1)[0]
+    bagua_demo = work / "bagua-demo"
+    bagua_demo.mkdir()
+    shutil.copyfile(bagua_tests.with_name("bagua.ku"), bagua_demo / "bagua.ku")
+    (bagua_demo / "example.ku").write_text(example_source, encoding="utf-8")
+    for options in [[], ["--recovery"]]:
+        output = run([compiler, "--test", *options, bagua_demo / "example.ku"])
+        assert "1 passed, 0 failed, 1 total" in output, output
     record_outputs = []
     for options in [[], ["--recovery"]]:
         record_example = examples / "record_tests.ku"
@@ -203,6 +221,7 @@ print('installed Python Record queries, policy and code memory passed')
     print("installed native diagnostics/test/check/fmt/compile/store/verify/run passed")
     print("installed Ku configuration validator and native tests passed")
     print("installed Record frontends, byte identity and native tests passed")
+    print("installed Bagua frontends, byte identity, native tests and documented example passed")
     print("installed numeric AOT rejects ABI11 and preserves existing output")
     print("installed Record store opt-in, default rejection and derived provenance passed")
 
