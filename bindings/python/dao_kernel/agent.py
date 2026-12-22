@@ -226,8 +226,7 @@ class Agent:
             if selected is not None and selected not in self.tools:
                 raise ValueError(f"tool_selector returned unregistered tool: {selected}")
             return selected
-        goal_words = set(self.state.goal.split())
-        matches = [name for name in self.tools if name in goal_words]
+        matches = [name for name in self.tools if name in self.state.goal]
         return matches[0] if len(matches) == 1 else None
 
     def _fire(self, phase: AgentPhase, data: Any) -> None:
