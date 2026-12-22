@@ -52,7 +52,7 @@ def test_agent_does_not_select_first_tool_without_match():
     assert agent._select_tool({"goal": agent.state.goal}) is None
     result = agent.run(FakeRuntime())
     assert result is None
-    assert agent.state.status is AgentStatus.LIMIT_EXCEEDED
+    assert agent.state.status is AgentStatus.FAILED
     assert agent.state.history[0]["action"]["type"] == "no_tool"
 
 
