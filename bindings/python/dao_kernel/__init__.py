@@ -119,6 +119,7 @@ class Runtime:
         lib.dao_vm_unregister_host_function.restype = c.c_int
 
     def set_features(self, features: int) -> None:
+        """Set policy before the first accepted load/link/call; the C ABI locks it."""
         status = self._lib.dao_vm_set_features(self._vm, _feature_mask(features))
         if status != DAO_OK:
             raise DaoKernelError(f"set_features failed with status {status}")
@@ -131,6 +132,7 @@ class Runtime:
         return mask.value
 
     def record_type(self, value: DaoValue) -> tuple["Module", int]:
+        """Return a retained owner and local type index. Close the owner explicitly."""
         owner, index = c.c_void_p(), c.c_uint32()
         status = self._lib.dao_value_record_type(self._vm, c.byref(value), c.byref(owner), c.byref(index))
         if status != DAO_OK:
@@ -138,6 +140,7 @@ class Runtime:
         return Module(self, owner), index.value
 
     def record_get(self, value: DaoValue, slot: int) -> DaoValue:
+        """Read a scalar field. Returned String/Bytes views retain C ABI borrowing rules."""
         result = DaoValue()
         status = self._lib.dao_value_record_get(self._vm, c.byref(value), _record_index(slot), c.byref(result))
         if status != DAO_OK:
@@ -145,6 +148,12 @@ class Runtime:
         return result
 
     def register_host_function(self, symbol_id, parameter_count, callback, user_data=None):
+        """Register a callback receiving ``(args, count, user_data)``.
+
+        The callback may return a DaoValue or raise; exceptions are converted to a
+        runtime error by the C ABI bridge. Returned callback references are retained
+        until explicit unregistration or Runtime.close().
+        """
         @c.CFUNCTYPE(c.c_int, c.c_void_p, c.POINTER(DaoValue), c.c_size_t, c.POINTER(DaoValue))
         def _host_callback(raw_user_data, raw_args, arg_count, out_value):
             try:
@@ -158,6 +167,7 @@ class Runtime:
             except Exception:
                 return 11
 
+        self._host_callbacks = getattr(self, '_host_callbacks', {})
         function = DaoHostFunction(c.sizeof(DaoHostFunction), symbol_id, parameter_count, 0,
                                    c.cast(_host_callback, c.c_void_p).value,
                                    c.c_void_p(id(user_data)) if user_data is not None else None)
@@ -174,6 +184,7 @@ class Runtime:
         return status
 
     def register_host_import(self, name, parameter_count, callback, user_data=None):
+        """Register a named Host import using the compiler's FNV-1a symbol ID."""
         return self.register_host_function(fnv1a(name), parameter_count, callback, user_data)
 
     def make_string(self, value: str) -> DaoValue:
@@ -191,6 +202,7 @@ class Runtime:
         return self.value_bytes(value).decode("utf-8")
 
     def value_bytes(self, value: DaoValue) -> bytes:
+        """Copy a live borrowed String/Bytes view into Python-owned bytes."""
         view = DaoBytes()
         status = self._lib.dao_value_get_view(c.byref(value), c.byref(view))
         if status != DAO_OK:
@@ -280,7 +292,6 @@ class Module:
         result = self.call(symbol, *values)
         if result.type != DAO_VALUE_I64: raise DaoKernelError("result is not i64")
         return result.payload
-
     def call(self, symbol: int, *values) -> DaoValue:
         if any(not isinstance(value, (int, str)) for value in values):
             raise DaoKernelError("call accepts only int/str arguments; Record and container handles cannot be reused")
@@ -294,12 +305,10 @@ class Module:
         status = lib.dao_vm_call(self._runtime._vm, self._handle, function, args, len(converted), c.byref(result), c.byref(error))
         if status != DAO_OK: raise DaoKernelError(error.message.decode("utf-8", "replace"))
         return result
-
     def close(self) -> None:
         if self._handle: self._runtime._lib.dao_module_release(self._handle); self._handle = None
     def __enter__(self) -> "Module": return self
     def __exit__(self, *_: object) -> None: self.close()
-
 
 from .thought import Thought, fnv1a
 from .memory import MemorySystem, MemoryEntry, MemoryType
