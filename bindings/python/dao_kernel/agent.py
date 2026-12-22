@@ -72,9 +72,9 @@ class AgentState:
 class Agent:
     """Run registered Thought tools with explicit completion evaluation.
 
-    A tool execution returning without a kernel error is only an execution
-    success. The caller must provide outcome_evaluator to decide whether the
-    goal has actually been achieved. No implicit first-tool fallback exists.
+    A successful tool call is not proof that the goal was achieved. The caller
+    must provide outcome_evaluator to verify completion. No implicit first-tool
+    fallback exists.
     """
 
     def __init__(
@@ -103,7 +103,7 @@ class Agent:
         self._callbacks[phase] = callback
 
     def run(self, runtime) -> Any:
-        """Run once; call reset() before intentionally starting another run."""
+        """Run once; call state.reset() before intentionally starting again."""
         if self.state.status is not AgentStatus.CREATED:
             raise RuntimeError("agent is not in CREATED state; call state.reset() before rerunning")
         self._runtime = runtime
@@ -114,8 +114,6 @@ class Agent:
                 self.state.phase = AgentPhase.THINK
                 thought = self._think()
                 self._fire(AgentPhase.THINK, thought)
-                if self.state.completed:
-                    break
 
                 self.state.phase = AgentPhase.ACT
                 action = self._act(thought)
@@ -136,12 +134,7 @@ class Agent:
                     "observation": observation,
                 })
 
-                if self.state.status in (
-                    AgentStatus.FAILED,
-                    AgentStatus.WAITING,
-                    AgentStatus.CANCELLED,
-                    AgentStatus.COMPLETED,
-                ):
+                if self.state.status is not AgentStatus.RUNNING:
                     break
 
             if self.state.status is AgentStatus.RUNNING:
@@ -155,18 +148,16 @@ class Agent:
             self._runtime = None
 
     def _think(self) -> dict:
-        if self.state.history and self.state.history[-1]["observation"].get("outcome") is True:
-            self.state.completed = True
-            self.state.status = AgentStatus.COMPLETED
-            self.state.result = self.state.history[-1]["observation"].get("result")
-            return {"type": "finish", "result": self.state.result}
-        return {"type": "start" if not self.state.history else "continue", "goal": self.state.goal}
+        return {
+            "type": "start" if not self.state.history else "continue",
+            "goal": self.state.goal,
+        }
 
     def _act(self, thought: dict) -> dict:
-        if thought.get("type") == "finish":
-            return {"type": "none"}
-
-        tool_name = self._select_tool(thought)
+        try:
+            tool_name = self._select_tool(thought)
+        except Exception as exc:
+            return {"type": "tool_selection_error", "error": str(exc)}
         if tool_name is None:
             return {"type": "no_tool", "thought": thought}
         tool_thought = self.tools.get(tool_name)
@@ -185,7 +176,7 @@ class Agent:
 
     def _observe(self, action: dict) -> dict:
         action_type = action.get("type")
-        if action_type == "tool_error":
+        if action_type in ("tool_error", "tool_selection_error"):
             return {"execution_success": False, "outcome": False, "error": action.get("error")}
         if action_type in ("no_tool", "tool_not_found"):
             return {
@@ -195,6 +186,7 @@ class Agent:
             }
         if action_type != "tool_result":
             return {"execution_success": False, "outcome": False, "error": "unsupported action"}
+
         observation = {
             "execution_success": True,
             "outcome": None,
@@ -206,11 +198,10 @@ class Agent:
             return observation
         try:
             outcome = self._outcome_evaluator(action)
-            if outcome not in (True, False, None):
+            if outcome is not True and outcome is not False and outcome is not None:
                 raise TypeError("outcome_evaluator must return True, False, or None")
             observation["outcome"] = outcome
         except Exception as exc:
-            observation["outcome"] = None
             observation["error"] = f"outcome evaluation failed: {exc}"
         return observation
 
@@ -226,6 +217,7 @@ class Agent:
                 "error", "task outcome is unknown; refusing to claim completion"
             )
         elif observation.get("execution_success") is False:
+            self.state.status = AgentStatus.FAILED
             self.state.error = observation.get("error", "tool execution failed")
 
     def _select_tool(self, thought: dict) -> Optional[str]:
