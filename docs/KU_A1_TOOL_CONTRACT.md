@@ -54,7 +54,7 @@ Start with a deliberately small schema vocabulary instead of claiming full JSON 
 
 The schema validator must reject unknown types and unsupported constraints. It must not coerce values silently. A future adapter may translate JSON Schema to this internal subset, but KU-A1 should not implement the entire JSON Schema standard.
 
-The current C ABI path supports integer arguments and an i64 result in the Agent's direct invocation. The first adapter must therefore declare that limitation honestly. It must reject unsupported values instead of converting them to integers or dropping fields.
+The current C ABI path supports integer arguments and an i64 result in the Agent's direct invocation. For the first adapter, schema fields map to positional ABI arguments strictly in schema declaration order; dictionary iteration order is never used. The adapter accepts only exact Python `int` values in the signed i64 range for `i64` fields (rejecting `bool`, despite its Python integer subtype), and an i64 result. Unsupported schema types or nested values are rejected before module load.
 
 ### 3.3 Side-effect classification
 
@@ -225,6 +225,7 @@ KU-A1 is complete only when tests demonstrate:
 - Resolve only exact ToolId/version identities.
 - Reject missing tools, mismatched versions, and digest mismatches before module load.
 - Reject invalid arguments before module load.
+- Map named i64 fields to ABI arguments in schema order; reject bool, overflow, and unsupported shapes before module load.
 - Confirm that policy denial prevents module load and tool side effects.
 - Confirm output-schema validation is independent of VM execution success.
 
