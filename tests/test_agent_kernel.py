@@ -25,8 +25,10 @@ class FakeModule:
 class FakeRuntime:
     def __init__(self, value=0, error=None):
         self.module = FakeModule(value, error)
+        self.loads = 0
 
     def load(self, _payload):
+        self.loads += 1
         return self.module
 
 
@@ -136,7 +138,8 @@ def test_agent_tool_result_is_not_goal_completion():
     agent = Agent("robot", max_turns=2, outcome_evaluator=lambda _action: False)
     agent.register_tool("robot", fake_thought())
     assert agent.run(FakeRuntime(value=0)) is None
-    assert agent.state.status is AgentStatus.LIMIT_EXCEEDED
+    assert agent.state.status is AgentStatus.FAILED
+    assert agent.state.current_turn == 1
     observation = agent.state.history[0]["observation"]
     assert observation["execution_success"] is True
     assert observation["result"] == 0
@@ -195,6 +198,146 @@ def test_toolbox_from_directory():
     toolbox = Toolbox.from_directory("demos")
     assert len(toolbox.tools) >= 1
     assert "robot_control" in toolbox.tools
+
+
+
+def test_agent_false_outcome_stops_without_repeating_tool():
+    runtime = FakeRuntime(value=0)
+    agent = Agent("robot", max_turns=4, outcome_evaluator=lambda _action: False)
+    agent.register_tool("robot", fake_thought())
+
+    assert agent.run(runtime) is None
+    assert agent.state.status is AgentStatus.FAILED
+    assert runtime.module.closed
+    assert len(agent.state.history) == 1
+
+
+def test_agent_runtime_budget_error_is_terminal_and_closes_module():
+    runtime = FakeRuntime(error=RuntimeError("instruction budget exhausted"))
+    agent = Agent("robot", outcome_evaluator=lambda _action: True)
+    agent.register_tool("robot", fake_thought())
+
+    assert agent.run(runtime) is None
+    assert agent.state.status is AgentStatus.FAILED
+    assert "instruction budget exhausted" in agent.state.error
+    assert runtime.module.closed
+
+
+def test_agent_waiting_resume_does_not_repeat_tool():
+    runtime = FakeRuntime(value=0)
+    agent = Agent("robot", outcome_evaluator=lambda _action: None)
+    agent.register_tool("robot", fake_thought())
+
+    assert agent.run(runtime) is None
+    assert agent.state.status is AgentStatus.WAITING
+    assert len(agent.state.history) == 1
+    assert runtime.loads == 1
+    assert runtime.module.closed
+
+    assert agent.resume(True) == 0
+    assert agent.state.status is AgentStatus.COMPLETED
+    assert agent.state.history[0]["observation"]["outcome_source"] == "external"
+    assert runtime.loads == 1
+
+
+def test_agent_waiting_can_be_resolved_as_failed():
+    agent = Agent("robot", outcome_evaluator=lambda _action: None)
+    agent.register_tool("robot", fake_thought())
+
+    assert agent.run(FakeRuntime(value=8)) is None
+    assert agent.resume(False) is None
+    assert agent.state.status is AgentStatus.FAILED
+    assert agent.state.history[0]["observation"]["outcome"] is False
+
+
+def test_agent_resume_rejects_invalid_state_and_outcome():
+    agent = Agent("robot")
+    try:
+        agent.resume(True)
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError("resume outside WAITING should fail")
+
+    agent = Agent("robot", outcome_evaluator=lambda _action: None)
+    agent.register_tool("robot", fake_thought())
+    agent.run(FakeRuntime())
+    try:
+        agent.resume(1)
+    except TypeError:
+        pass
+    else:
+        raise AssertionError("non-bool outcome should fail")
+
+
+def test_agent_cancel_from_callback_stops_before_tool_execution():
+    runtime = FakeRuntime(value=9)
+    agent = Agent("robot", outcome_evaluator=lambda _action: True)
+    agent.register_tool("robot", fake_thought())
+    agent.on(AgentPhase.THINK, lambda _data: agent.cancel())
+
+    assert agent.run(runtime) is None
+    assert agent.state.status is AgentStatus.CANCELLED
+    assert agent.state.current_turn == 1
+    assert agent.state.history == []
+
+
+def test_agent_reset_is_rejected_during_run():
+    agent = Agent("robot", outcome_evaluator=lambda _action: True)
+    agent.register_tool("robot", fake_thought())
+    agent.on(AgentPhase.THINK, lambda _data: agent.state.reset())
+
+    assert agent.run(FakeRuntime(value=3)) == 3
+    assert agent.state.status is AgentStatus.COMPLETED
+    assert agent.state.current_turn == 1
+    assert "cannot reset an active Agent" in agent.state.callback_errors[0]["error"]
+
+
+def test_cli_agent_uses_explicit_tool_and_expected_result():
+    from types import SimpleNamespace
+    from unittest.mock import patch
+    from dao_kernel import cli
+
+    captured = {}
+
+    class StubAgent:
+        def __init__(self, goal, **kwargs):
+            captured["goal"] = goal
+            captured.update(kwargs)
+            self.state = SimpleNamespace(current_turn=1, status=AgentStatus.COMPLETED, history=[])
+
+        def register_tool(self, _name, _thought):
+            pass
+
+        def run(self, _runtime):
+            return 42 if captured["outcome_evaluator"]({"result": 42}) else None
+
+    class StubToolbox:
+        @staticmethod
+        def from_directory(_directory):
+            return StubToolbox()
+
+        def register_all(self, _agent):
+            pass
+
+    class StubRuntime:
+        def __init__(self, _dll):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            pass
+
+    args = SimpleNamespace(goal="run robot", max_turns=3, tool="robot", expect=42, tools="demos")
+    with patch.object(cli, "Agent", StubAgent), patch.object(cli, "Toolbox", StubToolbox), patch.object(cli, "Runtime", StubRuntime):
+        cli.cmd_agent(args)
+
+    assert captured["goal"] == "run robot"
+    assert captured["tool_selector"]("run robot", {}) == "robot"
+    assert captured["outcome_evaluator"]({"result": 42}) is True
+    assert captured["outcome_evaluator"]({"result": 7}) is False
 
 
 if __name__ == "__main__":

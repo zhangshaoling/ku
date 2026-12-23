@@ -45,6 +45,8 @@ class AgentState:
 
     def reset(self) -> None:
         """Start a fresh run while preserving the goal and turn budget."""
+        if self.status is AgentStatus.RUNNING:
+            raise RuntimeError("cannot reset an active Agent")
         self.current_turn = 0
         self.phase = AgentPhase.THINK
         self.status = AgentStatus.CREATED
@@ -105,7 +107,7 @@ class Agent:
     def run(self, runtime) -> Any:
         """Run once; call state.reset() before intentionally starting again."""
         if self.state.status is not AgentStatus.CREATED:
-            raise RuntimeError("agent is not in CREATED state; call state.reset() before rerunning")
+            raise RuntimeError("agent is not in CREATED state; resume a waiting Agent or reset it")
         self._runtime = runtime
         self.state.status = AgentStatus.RUNNING
         try:
@@ -114,6 +116,8 @@ class Agent:
                 self.state.phase = AgentPhase.THINK
                 thought = self._think()
                 self._fire(AgentPhase.THINK, thought)
+                if self.state.status is AgentStatus.CANCELLED:
+                    break
 
                 self.state.phase = AgentPhase.ACT
                 action = self._act(thought)
@@ -144,8 +148,31 @@ class Agent:
                     "before the goal was verified"
                 )
             return self.state.result if self.state.completed else None
+        except Exception as exc:
+            self.state.status = AgentStatus.FAILED
+            self.state.error = str(exc)
+            raise
         finally:
             self._runtime = None
+
+    def cancel(self) -> bool:
+        """Cancel an active run. Returns False when it is no longer running."""
+        if self.state.status is not AgentStatus.RUNNING:
+            return False
+        self.state.status = AgentStatus.CANCELLED
+        return True
+
+    def resume(self, outcome: bool) -> Any:
+        """Resolve a waiting outcome without executing the tool again."""
+        if self.state.status is not AgentStatus.WAITING:
+            raise RuntimeError("agent is not waiting for an outcome")
+        if type(outcome) is not bool:
+            raise TypeError("outcome must be bool")
+        observation = self.state.history[-1]["observation"]
+        observation["outcome"] = outcome
+        observation["outcome_source"] = "external"
+        self._re_plan(observation)
+        return self.state.result if self.state.completed else None
 
     def _think(self) -> dict:
         return {
@@ -206,19 +233,27 @@ class Agent:
         return observation
 
     def _re_plan(self, observation: dict) -> None:
+        if self.state.status is AgentStatus.CANCELLED:
+            return
         outcome = observation.get("outcome")
         if outcome is True:
             self.state.completed = True
             self.state.status = AgentStatus.COMPLETED
             self.state.result = observation.get("result")
         elif outcome is None:
-            self.state.status = AgentStatus.FAILED
-            self.state.error = observation.get(
-                "error", "task outcome is unknown; refusing to claim completion"
-            )
+            if observation.get("execution_success") is True and "error" not in observation:
+                self.state.status = AgentStatus.WAITING
+            else:
+                self.state.status = AgentStatus.FAILED
+                self.state.error = observation.get(
+                    "error", "task outcome is unknown; refusing to claim completion"
+                )
         elif observation.get("execution_success") is False:
             self.state.status = AgentStatus.FAILED
             self.state.error = observation.get("error", "tool execution failed")
+        else:
+            self.state.status = AgentStatus.FAILED
+            self.state.error = "goal not met; no replanning policy is configured"
 
     def _select_tool(self, thought: dict) -> Optional[str]:
         if self._tool_selector is not None:
