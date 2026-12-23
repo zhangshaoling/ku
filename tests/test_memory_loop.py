@@ -32,7 +32,12 @@ def test_memory_closed_loop():
         assert mem2.recall("答案").call_i64(args=[]) == 42
 
         # 召回的念头注册成 Agent 工具，think-act-observe 跑完
-        agent = Agent("得到答案 42", max_turns=5)
+        agent = Agent(
+            "得到答案 42",
+            max_turns=5,
+            tool_selector=lambda _goal, _tools: "答案",
+            outcome_evaluator=lambda action: action["result"] == 42,
+        )
         agent.register_tool("答案", mem2.recall("答案"))
         with Runtime(_find_kernel_library()) as rt:
             result = agent.run(rt)

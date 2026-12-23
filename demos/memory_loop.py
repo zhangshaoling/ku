@@ -60,7 +60,12 @@ def main() -> int:
 
     # ---- 阶段 3：把召回的记忆注册成 Agent 工具，跑 think-act-observe ----
     section("3) 记忆 → Agent 工具 → think-act-observe")
-    agent = Agent("得到答案 42", max_turns=5)
+    agent = Agent(
+        "得到答案 42",
+        max_turns=5,
+        tool_selector=lambda _goal, _tools: "答案",
+        outcome_evaluator=lambda action: action["result"] == 42,
+    )
     agent.register_tool("答案", answer2)
     with Runtime(_find_kernel_library()) as rt:
         result = agent.run(rt)

@@ -12,7 +12,7 @@ sys.path.insert(0, str(BINDINGS_DIR))
 
 from dao_kernel import (
     Thought, MemorySystem, MemoryType, Task, TaskPlanner,
-    TaskPriority, Agent, AgentPhase, Toolbox, Runtime,
+    TaskPriority, Agent, AgentPhase, AgentStatus, Toolbox, Runtime,
     DaoValue, DAO_VALUE_I64, fnv1a
 )
 
@@ -100,7 +100,13 @@ def cmd_stats(args):
 
 def cmd_agent(args):
     """Run an agent."""
-    agent = Agent(args.goal, max_turns=args.max_turns)
+    selector = (lambda _goal, _tools: args.tool) if args.tool else None
+    agent = Agent(
+        args.goal,
+        max_turns=args.max_turns,
+        tool_selector=selector,
+        outcome_evaluator=lambda action: action.get("result") == args.expect,
+    )
     toolbox = Toolbox.from_directory(args.tools)
     toolbox.register_all(agent)
 
@@ -109,6 +115,7 @@ def cmd_agent(args):
 
     print(f"result: {result}")
     print(f"turns: {agent.state.current_turn}")
+    print(f"status: {agent.state.status.value}")
     print(f"history: {len(agent.state.history)} entries")
     return 0
 
@@ -154,6 +161,8 @@ def main():
     p_agent.add_argument("goal", help="Agent goal")
     p_agent.add_argument("--tools", default="demos", help="Tools directory")
     p_agent.add_argument("--max-turns", type=int, default=5)
+    p_agent.add_argument("--tool", help="Explicit tool name; otherwise require one unique name in the goal")
+    p_agent.add_argument("--expect", type=int, required=True, help="Expected i64 result used to verify goal completion")
 
     args = parser.parse_args()
     if args.command is None:

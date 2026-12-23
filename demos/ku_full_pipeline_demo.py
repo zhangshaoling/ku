@@ -80,7 +80,14 @@ def actuate(args, count):
     robot["steps"] += 1
     return DaoValue(DAO_VALUE_I64, 0, 0)
 
-agent = Agent("navigate robot to target", max_turns=5)
+agent = Agent(
+    "navigate robot to target",
+    max_turns=5,
+    tool_selector=lambda _goal, _tools: "robot_control",
+    outcome_evaluator=lambda _action: math.sqrt(
+        (robot["tx"] - robot["x"]) ** 2 + (robot["ty"] - robot["y"]) ** 2
+    ) < 5.0,
+)
 agent.register_tool("robot_control", recalled)
 
 # Add phase logging
